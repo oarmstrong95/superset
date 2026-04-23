@@ -5526,8 +5526,9 @@ export const generateData = (theme: SupersetTheme) => ({
     ],
   },
   hasCustomMetric: false,
-  mapboxApiKey:
-    'pk.eyJ1Ijoia3Jpc3R3IiwiYSI6ImNqbGg1N242NTFlczczdnBhazViMjgzZ2sifQ.lUneM-o3NucXN189EYyXxQ',
+  // Mapbox public tokens are per-account; supply one via MAPBOX_API_KEY at
+  // story runtime rather than hardcoding a repo-owned token.
+  mapboxApiKey: process.env.MAPBOX_API_KEY ?? '',
   mapStyle: 'mapbox://styles/mapbox/light-v9',
   aggregatorName: 'sum',
   clusteringRadius: '60',

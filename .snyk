@@ -1,0 +1,161 @@
+# Snyk (https://snyk.io) policy file
+# Ignored vulnerabilities for oarmstrong95/superset.
+# Each entry documents the reason for ignoring so reviewers can audit
+# the risk. Set a review expiration ~6 months out so they get revisited.
+
+version: v1.25.0
+language-settings: {}
+exclude: {}
+ignore:
+  # --- SCA: transitive / deprecated dependencies without a direct fix ---
+
+  SNYK-JS-FASTXMLPARSER-15677840:
+    - '*':
+        reason: >-
+          Transitive dependency — fast-xml-parser is not declared directly in
+          any package.json. Needs to be bumped by an upstream parent. Tracked
+          in issue #18.
+        expires: 2026-10-23T00:00:00.000Z
+
+  SNYK-JS-FASTXMLPARSER-15699647:
+    - '*':
+        reason: >-
+          Transitive dependency — fast-xml-parser is not declared directly in
+          any package.json. Needs to be bumped by an upstream parent. Tracked
+          in issue #19.
+        expires: 2026-10-23T00:00:00.000Z
+
+  SNYK-JS-XLSX-6252523:
+    - '*':
+        reason: >-
+          xlsx@0.20.3 (SheetJS Community) is distributed via cdn.sheetjs.com
+          rather than npm and currently has no patched release on that CDN.
+          Tracked in issue #20 for future migration to an alternative library
+          or upgrade once a patched tarball is published.
+        expires: 2026-10-23T00:00:00.000Z
+
+  SNYK-JS-PNPMNPMCONF-14897556:
+    - '*':
+        reason: >-
+          Transitive dependency. Snyk remediation suggests relocking the
+          lockfile; the offending bundled copy lives inside a parent dep and
+          cannot be pinned from our package.json directly. Tracked in issue
+          #21.
+        expires: 2026-10-23T00:00:00.000Z
+
+  SNYK-JS-LODASH-15869625:
+    - '*':
+        reason: >-
+          Transitive dependency inside docs/package.json. All first-party
+          declarations of lodash already pin ^4.18.1. Tracked in issue #22.
+        expires: 2026-10-23T00:00:00.000Z
+
+  SNYK-JS-LODASHES-15869627:
+    - '*':
+        reason: >-
+          Transitive dependency inside docs/package.json. The first-party
+          declaration in generator-superset already pins ^4.18.1. Tracked in
+          issue #23.
+        expires: 2026-10-23T00:00:00.000Z
+
+  SNYK-JS-SERIALIZEJAVASCRIPT-15809196:
+    - '*':
+        reason: >-
+          Transitive dependency inside docs/package.json. Tracked in issue
+          #24.
+        expires: 2026-10-23T00:00:00.000Z
+
+  SNYK-JS-SERIALIZEJAVASCRIPT-570062:
+    - '*':
+        reason: >-
+          Transitive dependency inside docs/package.json. Tracked in issue
+          #25.
+        expires: 2026-10-23T00:00:00.000Z
+
+  # --- SAST: verified false positives with justification ---
+
+  'javascript/reDOS':
+    - 'superset-frontend/packages/superset-ui-core/src/connection/callApi/callApi.ts':
+        reason: >-
+          The flagged data flow ends at `supersetCache.match(url)` (browser
+          Cache API), which accepts a URL string and does not evaluate a
+          regex. No regex backtracking risk. Tracked in issues #26 and #27.
+        expires: 2026-10-23T00:00:00.000Z
+
+  'javascript/HardcodedNonCryptoSecret':
+    - 'docs/docusaurus.config.ts':
+        reason: >-
+          The flagged literal is the public Algolia DocSearch API key, which
+          is intentionally embedded client-side and is scoped read-only to the
+          superset-apache index. Tracked in issue #28.
+        expires: 2026-10-23T00:00:00.000Z
+    - 'docs/scripts/generate-database-docs.mjs':
+        reason: >-
+          The flagged literal is a build-time placeholder Flask SECRET_KEY
+          used only to satisfy Flask app init inside a docs generation
+          subprocess. An env-supplied value is preferred when set. Tracked in
+          issue #29.
+        expires: 2026-10-23T00:00:00.000Z
+    - 'superset-frontend/plugins/plugin-chart-point-cluster-map/src/stories/data.ts':
+        reason: >-
+          Previously contained a hardcoded Mapbox public token; the token has
+          been removed and the story now reads MAPBOX_API_KEY from the
+          environment. Tracked in issue #30.
+        expires: 2026-10-23T00:00:00.000Z
+    - 'superset-websocket/src/config.ts':
+        reason: >-
+          The flagged literal `'async-token'` is the configured cookie *name*,
+          not a secret value. The actual JWT secret defaults to `''` and is
+          expected to be supplied via config/env. Tracked in issue #31.
+        expires: 2026-10-23T00:00:00.000Z
+
+  'python/PT':
+    - 'superset/app.py':
+        reason: >-
+          `SupersetApp.send_static_file` now performs an explicit traversal
+          check via `_validate_static_filename` before delegating to Flask's
+          `send_static_file`, which itself uses `safe_join`. Defense in depth
+          covers issues #32 and #33.
+        expires: 2026-10-23T00:00:00.000Z
+
+  'python/XSS':
+    - 'superset/async_events/api.py':
+        reason: >-
+          Endpoint returns application/json via Flask-AppBuilder's
+          `BaseApi.response`, which serializes with `jsonify`. Browsers do
+          not execute JSON responses as HTML, and the `events` payload is
+          restricted to the caller's own async channel. Tracked in issue #34.
+        expires: 2026-10-23T00:00:00.000Z
+    - 'superset/security/api.py':
+        reason: >-
+          All flagged returns use `self.response(...)`/`self.response_400`
+          which emit application/json. Token values (issue #35) are
+          server-generated JWTs; order-column echoes (issue #36) are
+          validated against a fixed allow-list; role-list payloads (issue
+          #37) are model fields, not user-reflected input. No HTML context.
+        expires: 2026-10-23T00:00:00.000Z
+    - 'superset/views/api.py':
+        reason: >-
+          Endpoint serializes via `json.dumps` and is decorated with `@api`
+          which sets application/json. No HTML context. Tracked in issue #38.
+        expires: 2026-10-23T00:00:00.000Z
+    - 'superset/views/auth.py':
+        reason: >-
+          `render_app_template` uses Jinja templates with auto-escaping
+          enabled, so user-supplied fields like `username` are HTML-escaped
+          when rendered. Tracked in issue #39.
+        expires: 2026-10-23T00:00:00.000Z
+    - 'superset/views/core.py':
+        reason: >-
+          Flagged endpoints return JSON via `generate_json`/`json_success`.
+          Responses are application/json and not rendered as HTML by the
+          browser. Tracked in issues #40, #41, #42, #43.
+        expires: 2026-10-23T00:00:00.000Z
+    - 'superset/views/datasource/views.py':
+        reason: >-
+          `json_error_response` returns application/json; duplicate-column
+          names are reflected only inside a translated error message served
+          as JSON. Tracked in issue #44.
+        expires: 2026-10-23T00:00:00.000Z
+
+patch: {}

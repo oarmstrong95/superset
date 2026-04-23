@@ -68,7 +68,14 @@ with app.app_context():
       encoding: 'utf-8',
       timeout: 60000,
       maxBuffer: 10 * 1024 * 1024,
-      env: { ...process.env, SUPERSET_SECRET_KEY: 'docs-build-key' },
+      env: {
+        ...process.env,
+        // Flask requires a SECRET_KEY during app init; this script never
+        // signs real data, so fall back to a fixed placeholder only when
+        // the caller has not supplied one via the environment.
+        SUPERSET_SECRET_KEY:
+          process.env.SUPERSET_SECRET_KEY || 'docs-build-key',
+      },
     });
 
     if (result.error) {

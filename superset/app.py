@@ -33,7 +33,7 @@ else:
     if TYPE_CHECKING:
         from _typeshed.wsgi import StartResponse, WSGIApplication, WSGIEnvironment
 
-from flask import Flask, Response
+from flask import abort, Flask, Response
 from werkzeug.exceptions import NotFound
 
 from superset.extensions.local_extensions_watcher import (
@@ -106,6 +106,22 @@ def create_app(
 
 
 class SupersetApp(Flask):
+    @staticmethod
+    def _validate_static_filename(filename: str) -> None:
+        """Reject static paths that attempt to escape the static folder.
+
+        Flask's `send_static_file` already uses `safe_join`, which rejects
+        traversal. This extra guard makes the intent explicit at the entry
+        point so static-asset routing cannot accidentally follow an
+        unsanitised input into the filesystem.
+        """
+        if (
+            not filename
+            or filename.startswith(("/", "\\"))
+            or ".." in filename.replace("\\", "/").split("/")
+        ):
+            abort(404)
+
     def send_static_file(self, filename: str) -> Response:
         """Override to prevent webpack hot-update 404s from spamming logs.
 
@@ -113,8 +129,8 @@ class SupersetApp(Flask):
         hot-update files that no longer exist. Return 204 instead of 404
         for these files to keep logs clean.
         """
+        self._validate_static_filename(filename)
         if ".hot-update." in filename:
-            # First try to serve it normally - it might exist
             try:
                 return super().send_static_file(filename)
             except NotFound:
