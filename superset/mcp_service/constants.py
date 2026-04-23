@@ -28,3 +28,7 @@ MAX_PAGE_SIZE = 100  # Maximum allowed page_size to prevent oversized responses
 # Response size guard defaults
 DEFAULT_TOKEN_LIMIT = 25_000  # ~25k tokens prevents overwhelming LLM context windows
 DEFAULT_WARN_THRESHOLD_PCT = 80  # Log warnings above 80% of limit
+
+# NL-to-SQL model used by the chart generation assistant
+NL2SQL_MODEL = "gpt-4o"
+NL2SQL_TEMPERATURE = 0.0

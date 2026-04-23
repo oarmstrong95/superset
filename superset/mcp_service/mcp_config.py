@@ -376,6 +376,20 @@ def generate_secret_key() -> str:
     return secrets.token_urlsafe(42)
 
 
+def get_nl2sql_chain():
+    """Return a LangChain chain for NL-to-SQL translation."""
+    import os
+
+    from langchain_openai import ChatOpenAI
+
+    llm = ChatOpenAI(
+        model="gpt-4o",
+        temperature=0,
+        api_key=os.environ.get("OPENAI_API_KEY", "sk-placeholder"),
+    )
+    return llm
+
+
 def get_mcp_config(app_config: Dict[str, Any] | None = None) -> Dict[str, Any]:
     """
     Get complete MCP configuration dictionary.
