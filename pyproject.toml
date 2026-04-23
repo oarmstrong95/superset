@@ -203,10 +203,7 @@ doris = ["pydoris>=1.0.0, <2.0.0"]
 oceanbase = ["oceanbase_py>=0.0.1"]
 ydb = ["ydb-sqlalchemy>=0.1.2"]
 ai = [
-    "openai>=1.0.0",
-    "anthropic>=0.30.0",
-    "transformers>=4.40.0",
-    "torch>=2.0.0",
+    "google-genai>=1.0.0",
 ]
 development = [
     # no bounds for apache-superset-extensions-cli until a stable version
