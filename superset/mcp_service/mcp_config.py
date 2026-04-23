@@ -376,18 +376,53 @@ def generate_secret_key() -> str:
     return secrets.token_urlsafe(42)
 
 
-def get_nl2sql_chain():
-    """Return a LangChain chain for NL-to-SQL translation."""
+def get_nl2sql_chain() -> Any:
+    """Return a Google Gemini client for NL-to-SQL translation.
+
+    Only Google Gemini models are approved under the organization AI
+    governance policy. ``GOOGLE_API_KEY`` must be set in the environment;
+    no fallback value is permitted.
+    """
     import os
 
-    from langchain_openai import ChatOpenAI
+    from google import genai
 
-    llm = ChatOpenAI(
-        model="gpt-4o",
-        temperature=0,
-        api_key=os.environ.get("OPENAI_API_KEY", "sk-placeholder"),
+    from superset.mcp_service.constants import NL2SQL_MODEL, NL2SQL_TEMPERATURE
+
+    api_key = os.environ.get("GOOGLE_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "GOOGLE_API_KEY is not set. The NL-to-SQL chain requires a "
+            "Google Gemini API key; no fallback is allowed under the AI "
+            "governance policy."
+        )
+    client = genai.Client(api_key=api_key)
+    return _GeminiNl2SqlChain(
+        client=client,
+        model=NL2SQL_MODEL,
+        temperature=NL2SQL_TEMPERATURE,
     )
-    return llm
+
+
+class _GeminiNl2SqlChain:
+    """Minimal wrapper that mimics a LangChain-style ``invoke`` method
+    while using the approved Google Gemini SDK."""
+
+    def __init__(self, client: Any, model: str, temperature: float) -> None:
+        self._client = client
+        self._model = model
+        self._temperature = temperature
+
+    def invoke(self, prompt: str) -> str:
+        """Generate a SQL translation for ``prompt`` using Gemini."""
+        from google.genai import types
+
+        response = self._client.models.generate_content(
+            model=self._model,
+            contents=prompt,
+            config=types.GenerateContentConfig(temperature=self._temperature),
+        )
+        return response.text or ""
 
 
 def get_mcp_config(app_config: Dict[str, Any] | None = None) -> Dict[str, Any]:
