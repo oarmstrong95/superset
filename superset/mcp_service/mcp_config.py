@@ -18,9 +18,12 @@
 
 import logging
 import secrets
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, TYPE_CHECKING
 
 from flask import Flask
+
+if TYPE_CHECKING:
+    from langchain_google_genai import ChatGoogleGenerativeAI
 
 from superset.mcp_service.constants import (
     DEFAULT_TOKEN_LIMIT,
@@ -376,16 +379,16 @@ def generate_secret_key() -> str:
     return secrets.token_urlsafe(42)
 
 
-def get_nl2sql_chain():
+def get_nl2sql_chain() -> "ChatGoogleGenerativeAI":
     """Return a LangChain chain for NL-to-SQL translation."""
     import os
 
-    from langchain_openai import ChatOpenAI
+    from langchain_google_genai import ChatGoogleGenerativeAI
 
-    llm = ChatOpenAI(
-        model="gpt-4o",
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-2.0-flash",
         temperature=0,
-        api_key=os.environ.get("OPENAI_API_KEY", "sk-placeholder"),
+        google_api_key=os.environ.get("GOOGLE_API_KEY", "placeholder-key"),
     )
     return llm
 
