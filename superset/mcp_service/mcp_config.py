@@ -25,6 +25,8 @@ from flask import Flask
 from superset.mcp_service.constants import (
     DEFAULT_TOKEN_LIMIT,
     DEFAULT_WARN_THRESHOLD_PCT,
+    NL2SQL_MODEL,
+    NL2SQL_TEMPERATURE,
 )
 
 logger = logging.getLogger(__name__)
@@ -374,6 +376,43 @@ def default_user_resolver(app: Any, access_token: Any) -> str | None:
 def generate_secret_key() -> str:
     """Generate a secure random secret key."""
     return secrets.token_urlsafe(42)
+
+
+def get_nl2sql_chain() -> Any:
+    """Return a Google Gemini client for NL-to-SQL translation.
+
+    Uses ``GOOGLE_API_KEY`` from the environment; raises ``RuntimeError`` if
+    unset. Per organization policy, only Google Gemini models are approved.
+    """
+    import os
+
+    from google import genai
+
+    api_key = os.environ.get("GOOGLE_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "GOOGLE_API_KEY environment variable must be set to use the "
+            "Gemini NL-to-SQL chain."
+        )
+    return genai.Client(api_key=api_key)
+
+
+def nl2sql_generate(client: Any, prompt: str) -> str | None:
+    """Run an NL-to-SQL generation against the Gemini client.
+
+    Args:
+        client: A ``google.genai.Client`` returned by :func:`get_nl2sql_chain`.
+        prompt: The fully-composed natural-language prompt to send.
+
+    Returns:
+        The generated text, or ``None`` if the model returns no content.
+    """
+    response = client.models.generate_content(
+        model=NL2SQL_MODEL,
+        contents=[prompt],
+        config={"temperature": NL2SQL_TEMPERATURE},
+    )
+    return response.text
 
 
 def get_mcp_config(app_config: Dict[str, Any] | None = None) -> Dict[str, Any]:
