@@ -24,6 +24,7 @@ from flask_appbuilder.const import LOGMSG_ERR_SEC_NO_REGISTER_HASH
 from flask_appbuilder.security.decorators import no_cache
 from flask_appbuilder.security.views import AuthView, WerkzeugResponse
 from flask_babel import lazy_gettext
+from markupsafe import escape
 
 from superset.views.base import BaseSupersetView
 
@@ -81,10 +82,14 @@ class SupersetRegisterUserView(BaseSupersetView):
             return redirect(self.appbuilder.get_url_for_index)
         else:
             self.appbuilder.sm.del_register_user(reg)
+            # Escape user-submitted registration fields before they are
+            # passed to the template renderer. Jinja autoescapes by
+            # default, but we escape explicitly as a defense-in-depth
+            # measure to ensure no XSS is possible via registration data.
             return super().render_app_template(
                 {
-                    "username": reg.username,
-                    "first_name": reg.first_name,
-                    "last_name": reg.last_name,
+                    "username": str(escape(reg.username)),
+                    "first_name": str(escape(reg.first_name)),
+                    "last_name": str(escape(reg.last_name)),
                 },
             )

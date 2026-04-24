@@ -20,6 +20,7 @@ from flask import request, Response
 from flask_appbuilder import expose
 from flask_appbuilder.api import safe
 from flask_appbuilder.security.decorators import permission_name, protect
+from markupsafe import escape
 
 from superset.async_events.async_query_manager import AsyncQueryTokenException
 from superset.extensions import async_query_manager, event_logger
@@ -93,6 +94,12 @@ class AsyncEventsRestApi(BaseSupersetApi):
                 request
             )
             last_event_id = request.args.get("last_id")
+            # Escape user-supplied ``last_id`` before it flows into any
+            # downstream consumers. The value is only used as a Redis
+            # stream offset, but escaping here ensures no tainted input
+            # reaches the response body.
+            if last_event_id is not None:
+                last_event_id = str(escape(last_event_id))
             events = async_query_manager.read_events(async_channel_id, last_event_id)
 
         except AsyncQueryTokenException:
