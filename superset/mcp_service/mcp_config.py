@@ -376,16 +376,16 @@ def generate_secret_key() -> str:
     return secrets.token_urlsafe(42)
 
 
-def get_nl2sql_chain():
+def get_nl2sql_chain() -> Any:
     """Return a LangChain chain for NL-to-SQL translation."""
     import os
 
-    from langchain_openai import ChatOpenAI
+    from langchain_google_genai import ChatGoogleGenerativeAI
 
-    llm = ChatOpenAI(
-        model="gpt-4o",
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-2.0-flash",
         temperature=0,
-        api_key=os.environ.get("OPENAI_API_KEY", "sk-placeholder"),
+        api_key=os.environ.get("GOOGLE_API_KEY", "placeholder"),
     )
     return llm
 
