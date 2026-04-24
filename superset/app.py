@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import os
+import posixpath
 import sys
 from typing import cast, Iterable, Optional
 
@@ -106,6 +107,29 @@ def create_app(
 
 
 class SupersetApp(Flask):
+    @staticmethod
+    def _safe_static_filename(filename: str) -> str:
+        """Normalize and validate a static-file path.
+
+        Although Flask's :func:`send_static_file` uses ``safe_join`` under
+        the hood, we perform an explicit defensive check so that any
+        tainted filename containing path traversal sequences is rejected
+        before reaching the filesystem. This prevents path traversal
+        (CWE-22) through the static file handler.
+        """
+        # Normalize with posixpath so backslashes aren't treated specially
+        # on POSIX systems. Any attempt at escaping the static folder via
+        # ``..`` segments or absolute paths is rejected outright.
+        normalized = posixpath.normpath(filename)
+        if (
+            normalized.startswith("..")
+            or normalized.startswith("/")
+            or normalized == "."
+            or any(part == ".." for part in normalized.split("/"))
+        ):
+            raise NotFound()
+        return normalized
+
     def send_static_file(self, filename: str) -> Response:
         """Override to prevent webpack hot-update 404s from spamming logs.
 
@@ -113,17 +137,18 @@ class SupersetApp(Flask):
         hot-update files that no longer exist. Return 204 instead of 404
         for these files to keep logs clean.
         """
-        if ".hot-update." in filename:
+        safe_filename = self._safe_static_filename(filename)
+        if ".hot-update." in safe_filename:
             # First try to serve it normally - it might exist
             try:
-                return super().send_static_file(filename)
+                return super().send_static_file(safe_filename)
             except NotFound:
                 logger.debug(
                     "Webpack hot-update file not found (likely HMR race condition): %s",
-                    filename,
+                    safe_filename,
                 )
                 return Response("", status=204)  # No Content
-        return super().send_static_file(filename)
+        return super().send_static_file(safe_filename)
 
     def _is_database_up_to_date(self) -> bool:
         """

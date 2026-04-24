@@ -5526,8 +5526,14 @@ export const generateData = (theme: SupersetTheme) => ({
     ],
   },
   hasCustomMetric: false,
+  // Do NOT hardcode real Mapbox tokens in stories/fixtures. Provide the
+  // token via the STORYBOOK_MAPBOX_API_KEY environment variable when
+  // rendering Storybook locally.
   mapboxApiKey:
-    'pk.eyJ1Ijoia3Jpc3R3IiwiYSI6ImNqbGg1N242NTFlczczdnBhazViMjgzZ2sifQ.lUneM-o3NucXN189EYyXxQ',
+    (typeof process !== 'undefined' &&
+      process.env &&
+      process.env.STORYBOOK_MAPBOX_API_KEY) ||
+    'YOUR_MAPBOX_API_KEY_HERE',
   mapStyle: 'mapbox://styles/mapbox/light-v9',
   aggregatorName: 'sum',
   clusteringRadius: '60',

@@ -22,6 +22,7 @@ from flask_appbuilder import expose, permission_name
 from flask_appbuilder.api import rison
 from flask_appbuilder.security.decorators import has_access, has_access_api
 from flask_babel import _
+from markupsafe import escape
 from marshmallow import ValidationError
 from sqlalchemy.exc import NoResultFound, NoSuchTableError
 
@@ -108,10 +109,12 @@ class Datasource(BaseSupersetView):
             if count > 1
         ]
         if duplicates:
+            # Escape user-supplied column names before they are
+            # interpolated into the error response to prevent XSS.
             return json_error_response(
                 _(
                     "Duplicate column name(s): %(columns)s",
-                    columns=",".join(duplicates),
+                    columns=",".join(str(escape(name)) for name in duplicates),
                 ),
                 status=409,
             )

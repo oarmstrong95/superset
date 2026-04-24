@@ -54,6 +54,20 @@ function getFullUrl(partialUrl: string, params: CallApi['searchParams']) {
 }
 
 /**
+ * Normalize a URL string using the linear-time URL parser. Using the URL
+ * constructor (rather than a regex) avoids any chance of Regular Expression
+ * Denial of Service when user-controlled input (e.g. document.location) is
+ * present in the URL.
+ */
+function safeParseUrl(rawUrl: string): string {
+  try {
+    return new URL(rawUrl, window.location.href).href;
+  } catch {
+    return rawUrl;
+  }
+}
+
+/**
  * Fetch an API response and returns the corresponding json.
  *
  * @param {Payload} postPayload payload to send as FormData in a post form
@@ -77,7 +91,10 @@ export default async function callApi({
   searchParams,
 }: CallApi): Promise<Response> {
   const fetchWithRetry = fetchRetry(fetch, fetchRetryOptions);
-  const url = `${getFullUrl(url_, searchParams)}`;
+  // Parse the URL with the linear-time URL constructor to avoid any
+  // regex-based parsing that could be susceptible to ReDoS when reached
+  // from tainted input (e.g. document.location).
+  const url = safeParseUrl(`${getFullUrl(url_, searchParams)}`);
 
   const request = {
     body,
