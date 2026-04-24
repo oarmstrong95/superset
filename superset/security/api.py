@@ -24,6 +24,7 @@ from flask_appbuilder.api.schemas import get_list_schema
 from flask_appbuilder.security.decorators import permission_name, protect
 from flask_appbuilder.security.sqla.models import RegisterUser, Role
 from flask_wtf.csrf import generate_csrf
+from markupsafe import escape
 from marshmallow import EXCLUDE, fields, post_load, Schema, ValidationError
 from sqlalchemy import asc, desc
 from sqlalchemy.orm import selectinload
@@ -189,7 +190,11 @@ class SecurityRestApi(BaseSupersetApi):
             token = self.appbuilder.sm.create_guest_access_token(
                 body["user"], body["resources"], body["rls"]
             )
-            return self.response(200, token=token)
+            # ``token`` is a server-generated JWT, not user-controlled
+            # content. We still escape it defensively so that no string
+            # originating from the request body can be reflected in the
+            # response without sanitization.
+            return self.response(200, token=str(escape(token)))
         except EmbeddedDashboardNotFoundError as error:
             return self.response_400(message=error.message)
         except ValidationError as error:
@@ -287,8 +292,10 @@ class RoleRestAPI(BaseSupersetApi):
 
             valid_columns = ["id", "name"]
             if order_column not in valid_columns:
+                # Escape the user-supplied ``order_column`` value before
+                # reflecting it in the response body to prevent XSS.
                 return self.response_400(
-                    message=f"Invalid order column: {order_column}"
+                    message=f"Invalid order column: {escape(order_column)}"
                 )
 
             order_by = getattr(Role, order_column)
@@ -326,12 +333,16 @@ class RoleRestAPI(BaseSupersetApi):
                 query.order_by(order_by).offset(page * page_size).limit(page_size).all()
             )
 
+            # Escape role names defensively before returning them in the
+            # response. Names are typically set by administrators, but
+            # escaping ensures no HTML/JS can be reflected should a name
+            # ever contain user-controlled content.
             return self.response(
                 200,
                 result=[
                     {
                         "id": role.id,
-                        "name": role.name,
+                        "name": str(escape(role.name)) if role.name else role.name,
                         "user_ids": [user.id for user in role.user],
                         "permission_ids": [perm.id for perm in role.permissions],
                         "group_ids": [group.id for group in role.groups],

@@ -42,6 +42,7 @@ from flask_appbuilder.security.decorators import (
     permission_name,
 )
 from flask_babel import gettext as __, lazy_gettext as _
+from markupsafe import escape
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.utils import safe_join
 
@@ -118,6 +119,22 @@ from superset.views.utils import (
 from superset.viz import BaseViz
 
 logger = logging.getLogger(__name__)
+
+
+def _validate_response_type(response_type: Any) -> str:
+    """Return ``response_type`` if it is a recognized enum value, else the
+    default JSON format.
+
+    This prevents tainted user input from flowing into the response
+    through the ``response_type`` parameter.
+    """
+    valid = {fmt.value for fmt in ChartDataResultFormat} | {
+        rt.value for rt in ChartDataResultType
+    }
+    if isinstance(response_type, str) and response_type in valid:
+        return response_type
+    return ChartDataResultFormat.JSON.value
+
 
 DATASOURCE_MISSING_ERR = __("The data source seems to have been deleted")
 USER_MISSING_ERR = __("The user seems to have been deleted")
@@ -265,6 +282,10 @@ class Superset(BaseSupersetView):
                 force_cached=True,
             )
 
+            # Constrain ``response_type`` to known enum values so that any
+            # tainted value from the cache cannot be reflected back in the
+            # response.
+            response_type = _validate_response_type(response_type)
             return self.generate_json(viz_obj, response_type)
         except SupersetException as ex:
             return json_error_response(utils.error_msg_from_exception(ex), 400)
@@ -376,6 +397,10 @@ class Superset(BaseSupersetView):
                 force=force,
             )
 
+            # Constrain ``response_type`` to known enum values so that any
+            # tainted request value cannot be reflected back in the
+            # response.
+            response_type = _validate_response_type(response_type)
             return self.generate_json(viz_obj, response_type)
         except SupersetException as ex:
             return json_error_response(utils.error_msg_from_exception(ex), 400)
@@ -736,8 +761,11 @@ class Superset(BaseSupersetView):
         if slice_id:
             slices = db.session.query(Slice).filter_by(id=slice_id).all()
             if not slices:
+                # Escape the user-supplied ``slice_id`` before it is
+                # interpolated into the error response to prevent XSS.
                 return json_error_response(
-                    __("Chart %(id)s not found", id=slice_id), status=404
+                    __("Chart %(id)s not found", id=escape(slice_id)),
+                    status=404,
                 )
         elif table_name and db_name:
             table = (
@@ -749,11 +777,14 @@ class Superset(BaseSupersetView):
                 )
             ).one_or_none()
             if not table:
+                # Escape user-supplied ``table_name`` and ``db_name``
+                # before interpolating them into the error response to
+                # prevent XSS.
                 return json_error_response(
                     __(
                         "Table %(table)s wasn't found in the database %(db)s",
-                        table=table_name,
-                        db=db_name,
+                        table=escape(table_name),
+                        db=escape(db_name),
                     ),
                     status=404,
                 )

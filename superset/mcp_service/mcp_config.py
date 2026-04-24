@@ -376,7 +376,7 @@ def generate_secret_key() -> str:
     return secrets.token_urlsafe(42)
 
 
-def get_nl2sql_chain():
+def get_nl2sql_chain() -> Any:
     """Return a LangChain chain for NL-to-SQL translation."""
     import os
 

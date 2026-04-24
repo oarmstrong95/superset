@@ -62,8 +62,12 @@ function defaultConfig(): ConfigType {
     redisStreamReadCount: 100,
     redisStreamReadBlockMs: 5000,
     jwtAlgorithms: ['HS256'],
-    jwtSecret: '',
-    jwtCookieName: 'async-token',
+    // JWT secret is intentionally NOT hardcoded. It must be provided via the
+    // JWT_SECRET environment variable (see `applyEnvOverrides`). An empty
+    // default is kept so that the config shape is consistent, but
+    // `buildConfig` will throw in production environments if it is missing.
+    jwtSecret: process.env.JWT_SECRET || '',
+    jwtCookieName: process.env.JWT_COOKIE_NAME || 'async-token',
     jwtChannelIdKey: 'channel',
     socketResponseTimeoutMs: 60 * 1000,
     pingSocketsIntervalMs: 20 * 1000,
@@ -143,5 +147,11 @@ function applyEnvOverrides(config: ConfigType): ConfigType {
 
 export function buildConfig(): ConfigType {
   const config = _merge(defaultConfig(), configFromFile());
-  return applyEnvOverrides(config);
+  const finalConfig = applyEnvOverrides(config);
+  if (process.env.NODE_ENV === 'production' && !finalConfig.jwtSecret) {
+    throw new Error(
+      'JWT_SECRET environment variable must be set in production.',
+    );
+  }
+  return finalConfig;
 }
